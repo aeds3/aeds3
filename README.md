@@ -64,6 +64,17 @@ imagem com o caminho.
 - `exemplos/sem_caminho.bmp` — área verde cercada; o programa informa que não
   é possível deslocar o equipamento.
 
+### Banco de imagens de teste (site)
+
+O botão **Gerar imagem teste** do site sorteia uma imagem de
+`docs/exemplos/banco/`: labirintos, galpões com obstáculos espalhados,
+plantas com salas e portas, e alguns casos sem caminho. As imagens e a lista
+`banco.json` são criadas por:
+
+```
+python gerar_banco_imagens.py
+```
+
 O caminho do `toy.bmp` tem 15 passos, o mesmo tamanho do exemplo do
 enunciado; a sequência de setas pode ser diferente porque há mais de um menor
 caminho e a BFS devolve um deles.

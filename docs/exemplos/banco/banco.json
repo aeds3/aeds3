@@ -1,0 +1,62 @@
+[
+  {
+    "arquivo": "enunciado.bmp",
+    "descricao": "Exemplo do enunciado",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "area_cercada.bmp",
+    "descricao": "Área de manutenção cercada por obstáculos",
+    "tem_caminho": false
+  },
+  {
+    "arquivo": "equipamento_preso.bmp",
+    "descricao": "Equipamento cercado por paredes",
+    "tem_caminho": false
+  },
+  {
+    "arquivo": "galpao_pouco_entulho.bmp",
+    "descricao": "Galpão com poucos obstáculos espalhados",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "galpao_muito_entulho.bmp",
+    "descricao": "Galpão com muitos obstáculos espalhados",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "galpao_grande.bmp",
+    "descricao": "Galpão grande com obstáculos espalhados",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "labirinto_pequeno.bmp",
+    "descricao": "Labirinto pequeno",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "labirinto_medio.bmp",
+    "descricao": "Labirinto médio",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "labirinto_grande.bmp",
+    "descricao": "Labirinto grande",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "planta_4_salas.bmp",
+    "descricao": "Planta com 4 salas e portas",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "planta_9_salas.bmp",
+    "descricao": "Planta com 9 salas, portas e máquinas",
+    "tem_caminho": true
+  },
+  {
+    "arquivo": "planta_sala_trancada.bmp",
+    "descricao": "Planta em que a sala de manutenção não tem porta",
+    "tem_caminho": false
+  }
+]

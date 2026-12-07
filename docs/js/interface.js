@@ -109,7 +109,7 @@ function clearResults() {
 // CARREGAMENTO DA IMAGEM
 // ========================================
 
-async function selectFile(file) {
+async function selectFile(file, descricao = "") {
 
     if (!file || isProcessing) {
         return;
@@ -167,7 +167,9 @@ async function selectFile(file) {
         resetBtn.disabled = false;
 
         setStatus(
-            "Imagem carregada. Clique em Processar imagem.",
+            descricao
+                ? `Imagem de teste: ${descricao}. Clique em Processar imagem.`
+                : "Imagem carregada. Clique em Processar imagem.",
             "success"
         );
     };
@@ -240,7 +242,41 @@ uploadArea.addEventListener("drop", (event) => {
 // IMAGEM DE TESTE
 // ========================================
 
+// O banco de imagens fica em exemplos/banco/. O arquivo banco.json
+// (gerado por gerar_banco_imagens.py) lista as imagens disponíveis.
+
 const sampleBtn = document.getElementById("sampleBtn");
+
+const PASTA_BANCO = "exemplos/banco/";
+
+let bancoDeImagens = null;
+let ultimaImagemTeste = null;
+
+async function carregarBanco() {
+
+    if (!bancoDeImagens) {
+
+        const response = await fetch(PASTA_BANCO + "banco.json");
+
+        if (!response.ok) {
+            throw new Error();
+        }
+
+        bancoDeImagens = await response.json();
+    }
+
+    return bancoDeImagens;
+}
+
+function sortearImagem(banco) {
+
+    // Evita sortear a mesma imagem duas vezes seguidas.
+    const opcoes = banco.length > 1
+        ? banco.filter(item => item.arquivo !== ultimaImagemTeste)
+        : banco;
+
+    return opcoes[Math.floor(Math.random() * opcoes.length)];
+}
 
 sampleBtn.addEventListener("click", async () => {
 
@@ -250,7 +286,10 @@ sampleBtn.addEventListener("click", async () => {
 
     try {
 
-        const response = await fetch("exemplos/teste.bmp");
+        const banco = await carregarBanco();
+        const escolhida = sortearImagem(banco);
+
+        const response = await fetch(PASTA_BANCO + escolhida.arquivo);
 
         if (!response.ok) {
             throw new Error();
@@ -258,8 +297,11 @@ sampleBtn.addEventListener("click", async () => {
 
         const blob = await response.blob();
 
+        ultimaImagemTeste = escolhida.arquivo;
+
         await selectFile(
-            new File([blob], "teste.bmp", { type: "image/bmp" })
+            new File([blob], escolhida.arquivo, { type: "image/bmp" }),
+            escolhida.descricao
         );
 
     } catch {
