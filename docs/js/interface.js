@@ -237,6 +237,43 @@ uploadArea.addEventListener("drop", (event) => {
 
 
 // ========================================
+// IMAGEM DE TESTE
+// ========================================
+
+const sampleBtn = document.getElementById("sampleBtn");
+
+sampleBtn.addEventListener("click", async () => {
+
+    if (isProcessing) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch("exemplos/teste.bmp");
+
+        if (!response.ok) {
+            throw new Error();
+        }
+
+        const blob = await response.blob();
+
+        await selectFile(
+            new File([blob], "teste.bmp", { type: "image/bmp" })
+        );
+
+    } catch {
+
+        setStatus(
+            "Não foi possível carregar a imagem de teste.",
+            "error"
+        );
+    }
+
+});
+
+
+// ========================================
 // PROCESSAMENTO PYTHON
 // ========================================
 
