@@ -84,17 +84,20 @@ class Grafo:
     def numero_de_arestas(self):
         return sum(len(vizinhos) for vizinhos in self.adjacencia) // 2
 
-    def busca_em_largura(self):
+    
+    def busca_em_largura(self, on_visit=None):
         """BFS a partir da origem até o primeiro nó verde encontrado.
 
         Devolve a lista de ids do caminho (da origem ao destino) ou None se
         não houver caminho.
+
+        on_visit: função opcional chamada para cada nó explorado.
         """
         if self.origem is None or not self.destinos:
             return None
 
         visitado = [False] * len(self.nos)
-        anterior = [-1] * len(self.nos)  # anterior[v] = nó de onde chegamos em v
+        anterior = [-1] * len(self.nos)
 
         fila = deque([self.origem])
         visitado[self.origem] = True
@@ -102,13 +105,20 @@ class Grafo:
         while fila:
             u = fila.popleft()
 
+            # Informa o vértice explorado.
+            if on_visit is not None:
+                on_visit(u)
+
             if u in self.destinos:
-                # Reconstrói o caminho voltando pelos "anteriores".
+                # Reconstrói o caminho.
                 caminho = []
+
                 while u != -1:
                     caminho.append(u)
                     u = anterior[u]
+
                 caminho.reverse()
+
                 return caminho
 
             for v in self.adjacencia[u]:
@@ -118,6 +128,7 @@ class Grafo:
                     fila.append(v)
 
         return None
+
 
     def caminho_em_setas(self, caminho):
         """Converte uma lista de nós em uma lista de setas (↑ → ↓ ←)."""
@@ -151,12 +162,19 @@ def resumir_setas(setas):
     return " ".join(partes)
 
 
-def resolver(caminho_imagem):
+
+def resolver(caminho_imagem, on_visit=None):
     """Executa tudo: lê a imagem, monta o grafo e roda a BFS.
 
     Devolve (grafo, caminho) — caminho é None se não houver caminho.
+
+    on_visit: função opcional para acompanhar os nós explorados.
     """
     largura, altura, tipos = carregar_bitmap(caminho_imagem)
+
     grafo = Grafo(largura, altura, tipos)
-    caminho = grafo.busca_em_largura()
+
+    caminho = grafo.busca_em_largura(on_visit=on_visit)
+
     return grafo, caminho
+

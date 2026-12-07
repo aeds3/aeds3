@@ -1,25 +1,133 @@
 
-let pyodide = null;
+let worker = null;
 let initializationPromise = null;
 
+let nextRequestId = 0;
+
+const pendingRequests = new Map();
+
 
 // ========================================
-// CARREGAMENTO DOS MÓDULOS PYTHON
+// CRIAÇÃO DO WEB WORKER
 // ========================================
 
-async function loadPythonFile(filename) {
+function getWorker() {
 
-    const response = await fetch(`../${filename}`);
+    if (!worker) {
 
-    if (!response.ok) {
-        throw new Error(`Erro ao carregar ${filename}`);
+        worker = new Worker(
+            new URL("./python-worker.js", import.meta.url)
+        );
+
+        worker.onmessage = function(event) {
+
+            const {
+                id,
+                type,
+                result,
+                message,
+                vertices
+            } = event.data;
+
+            const request = pendingRequests.get(id);
+
+            if (!request) return;
+
+
+            // Atualização da exploração do BFS
+            if (type === "progress") {
+
+                if (request.onProgress) {
+
+                    request.onProgress(vertices);
+                }
+
+                return;
+            }
+
+
+            // Finaliza a solicitação
+            pendingRequests.delete(id);
+
+            if (type === "error") {
+
+                request.reject(new Error(message));
+
+            } else if (type === "success") {
+
+                request.resolve(result);
+
+            } else {
+
+                request.reject(
+                    new Error("Resposta desconhecida do Worker.")
+                );
+            }
+        };
+
+
+        worker.onerror = function(event) {
+
+            const error = new Error(
+                event.message || "Erro no Web Worker."
+            );
+
+            for (const request of pendingRequests.values()) {
+
+                request.reject(error);
+            }
+
+            pendingRequests.clear();
+
+            worker.terminate();
+
+            worker = null;
+            initializationPromise = null;
+        };
     }
 
-    const content = await response.text();
+    return worker;
+}
 
-    pyodide.FS.writeFile(filename, content);
 
-    console.log(`${filename} carregado com sucesso!`);
+// ========================================
+// ENVIO DE SOLICITAÇÕES
+// ========================================
+
+function sendRequest(
+    type,
+    data = {},
+    transfer = [],
+    onProgress = null
+) {
+
+    return new Promise((resolve, reject) => {
+
+        const id = ++nextRequestId;
+
+        const currentWorker = getWorker();
+
+        pendingRequests.set(id, {
+            resolve,
+            reject,
+            onProgress
+        });
+
+        try {
+
+            currentWorker.postMessage({
+                id,
+                type,
+                ...data
+            }, transfer);
+
+        } catch (error) {
+
+            pendingRequests.delete(id);
+
+            reject(error);
+        }
+    });
 }
 
 
@@ -31,30 +139,13 @@ export async function initializePython() {
 
     if (!initializationPromise) {
 
-        initializationPromise = (async () => {
+        initializationPromise =
+            sendRequest("initialize").catch(error => {
 
-            console.log("Inicializando ambiente Python...");
+                initializationPromise = null;
 
-            pyodide = await loadPyodide();
-
-            console.log("Python inicializado com sucesso!");
-
-            await pyodide.loadPackage("pillow");
-
-            console.log("Pillow carregado com sucesso!");
-
-            await loadPythonFile("bitmap.py");
-            await loadPythonFile("grafo.py");
-
-            return pyodide;
-
-        })().catch(error => {
-
-            initializationPromise = null;
-            pyodide = null;
-
-            throw error;
-        });
+                throw error;
+            });
     }
 
     return initializationPromise;
@@ -65,38 +156,19 @@ export async function initializePython() {
 // PROCESSAMENTO DA IMAGEM
 // ========================================
 
-export async function processBitmap(file) {
+export async function processBitmap(
+    file,
+    onProgress = null
+) {
 
-    const python = await initializePython();
+    await initializePython();
 
     const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
 
-    python.FS.writeFile("entrada.bmp", bytes);
-
-    const result = python.runPython(`
-import json
-from grafo import resolver, resumir_setas
-
-grafo, caminho = resolver("entrada.bmp")
-
-setas = grafo.caminho_em_setas(caminho) if caminho else []
-
-resultado = {
-    "encontrado": caminho is not None,
-    "largura": grafo.largura,
-    "altura": grafo.altura,
-    "vertices": len(grafo.nos),
-    "caminho": list(caminho) if caminho else [],
-    "distancia": len(caminho) - 1 if caminho else None,
-    "setas": setas,
-    "setas_resumidas": resumir_setas(setas)
-}
-
-print("Processamento concluído!")
-
-json.dumps(resultado)
-    `);
-
-    return JSON.parse(result);
+    return sendRequest(
+        "process",
+        { buffer },
+        [buffer],
+        onProgress
+    );
 }
