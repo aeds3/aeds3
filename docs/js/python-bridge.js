@@ -21,23 +21,50 @@ function getWorker() {
 
         worker.onmessage = function(event) {
 
-            const { id, type, result, message } = event.data;
+            const {
+                id,
+                type,
+                result,
+                message,
+                vertices
+            } = event.data;
 
             const request = pendingRequests.get(id);
 
             if (!request) return;
 
+
+            // Atualização da exploração do BFS
+            if (type === "progress") {
+
+                if (request.onProgress) {
+
+                    request.onProgress(vertices);
+                }
+
+                return;
+            }
+
+
+            // Finaliza a solicitação
             pendingRequests.delete(id);
 
             if (type === "error") {
 
                 request.reject(new Error(message));
 
-            } else {
+            } else if (type === "success") {
 
                 request.resolve(result);
+
+            } else {
+
+                request.reject(
+                    new Error("Resposta desconhecida do Worker.")
+                );
             }
         };
+
 
         worker.onerror = function(event) {
 
@@ -67,7 +94,12 @@ function getWorker() {
 // ENVIO DE SOLICITAÇÕES
 // ========================================
 
-function sendRequest(type, data = {}, transfer = []) {
+function sendRequest(
+    type,
+    data = {},
+    transfer = [],
+    onProgress = null
+) {
 
     return new Promise((resolve, reject) => {
 
@@ -77,7 +109,8 @@ function sendRequest(type, data = {}, transfer = []) {
 
         pendingRequests.set(id, {
             resolve,
-            reject
+            reject,
+            onProgress
         });
 
         try {
@@ -123,7 +156,10 @@ export async function initializePython() {
 // PROCESSAMENTO DA IMAGEM
 // ========================================
 
-export async function processBitmap(file) {
+export async function processBitmap(
+    file,
+    onProgress = null
+) {
 
     await initializePython();
 
@@ -132,6 +168,7 @@ export async function processBitmap(file) {
     return sendRequest(
         "process",
         { buffer },
-        [buffer]
+        [buffer],
+        onProgress
     );
 }

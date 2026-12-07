@@ -356,9 +356,20 @@ processBtn.addEventListener("click", async () => {
 
         const start = performance.now();
 
-        const result = await processBitmap(selectedFile);
+        const exploredBatches = [];
 
+const result = await processBitmap(
+    selectedFile,
+    (vertices) => {
+        exploredBatches.push(vertices);
+    }
+);
         const end = performance.now();
+
+        await animateBFS(
+    exploredBatches,
+    result.caminho
+);
 
         processingResult = result;
 
@@ -406,12 +417,12 @@ processBtn.addEventListener("click", async () => {
 
     } catch (error) {
 
-        console.error(error);
+    console.error(error);
 
-        setStatus(
-            "Erro durante o processamento da imagem.",
-            "error"
-        );
+    setStatus(
+        `Erro durante o processamento: ${error.message}`,
+        "error"
+    );
 
     } finally {
 
@@ -880,3 +891,94 @@ function downloadResult() {
 downloadBtn.addEventListener("click", downloadResult);
 
 downloadBtn.disabled = true;
+
+
+async function animateBFS(exploredBatches, path = []) {
+
+    const explored = exploredBatches.flatMap(
+        batch => Array.from(batch)
+    );
+
+    if (explored.length === 0) return;
+
+    const protectedPixels = new Set();
+
+    if (path.length > 0) {
+        protectedPixels.add(path[0]);
+        protectedPixels.add(path[path.length - 1]);
+    }
+
+    const imageData = ctx.getImageData(
+        0, 0, canvas.width, canvas.height
+    );
+
+    const pixels = imageData.data;
+
+    const batchSize = Math.max(
+        1,
+        Math.ceil(explored.length / 150)
+    );
+
+    let previousBatch = [];
+
+    function paintPixel(vertex, r, g, b) {
+
+        if (protectedPixels.has(vertex)) return;
+
+        const index = vertex * 4;
+
+        // Preserva pixels vermelhos e verdes.
+        const red = pixels[index];
+        const green = pixels[index + 1];
+        const blue = pixels[index + 2];
+
+        if (
+            (red === 255 && green === 0 && blue === 0) ||
+            (red === 0 && green === 255 && blue === 0)
+        ) return;
+
+        pixels[index] = r;
+        pixels[index + 1] = g;
+        pixels[index + 2] = b;
+    }
+
+    for (let i = 0; i < explored.length; i += batchSize) {
+
+        // Azul-claro: vértices já explorados.
+        for (const vertex of previousBatch) {
+            paintPixel(vertex, 186, 230, 253);
+        }
+
+        const currentBatch = explored.slice(
+            i, i + batchSize
+        );
+
+        // Amarelo: lote atual de exploração.
+        for (const vertex of currentBatch) {
+            paintPixel(vertex, 250, 204, 21);
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+
+        previousBatch = currentBatch;
+
+        setStatus(
+            `Visualizando BFS: ${
+                Math.min(i + batchSize, explored.length)
+                    .toLocaleString("pt-BR")
+            } de ${explored.length.toLocaleString("pt-BR")} vértices`,
+            "processing"
+        );
+
+        await new Promise(resolve =>
+            setTimeout(resolve, 25)
+        );
+    }
+
+    // Finaliza a coloração dos vértices explorados.
+    for (const vertex of previousBatch) {
+        paintPixel(vertex, 186, 230, 253);
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+}

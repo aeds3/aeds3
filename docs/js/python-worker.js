@@ -18,7 +18,9 @@ async function loadPythonFile(filename) {
         self.location.href
     );
 
-    const response = await fetch(url);
+    const response = await fetch(url, {
+    cache: "no-store"
+});
 
     if (!response.ok) {
         throw new Error(`Erro ao carregar ${filename}`);
@@ -69,7 +71,7 @@ async function initializePython() {
 // PROCESSAMENTO DA IMAGEM
 // ========================================
 
-async function processBitmap(buffer) {
+async function processBitmap(buffer, id) {
 
     const python = await initializePython();
 
@@ -77,11 +79,48 @@ async function processBitmap(buffer) {
 
     python.FS.writeFile("entrada.bmp", bytes);
 
-    const result = python.runPython(`
+    // Recebe lotes de vértices explorados pelo Python.
+    python.globals.set("enviar_lote_js", (lote) => {
+
+        const vertices = Uint32Array.from(JSON.parse(lote));
+
+        self.postMessage({
+            id,
+            type: "progress",
+            vertices
+        }, [vertices.buffer]);
+    });
+
+    try {
+
+        const result = python.runPython(`
 import json
 from grafo import resolver, resumir_setas
 
-grafo, caminho = resolver("entrada.bmp")
+lote = []
+total_explorados = 0
+TAMANHO_LOTE = 1024
+
+def enviar_lote():
+    if lote:
+        enviar_lote_js(json.dumps(lote))
+        lote.clear()
+
+def registrar_visita(vertice):
+    global total_explorados
+
+    lote.append(vertice)
+    total_explorados += 1
+
+    if len(lote) >= TAMANHO_LOTE:
+        enviar_lote()
+
+grafo, caminho = resolver(
+    "entrada.bmp",
+    on_visit=registrar_visita
+)
+
+enviar_lote()
 
 setas = grafo.caminho_em_setas(caminho) if caminho else []
 
@@ -90,6 +129,7 @@ resultado = {
     "largura": grafo.largura,
     "altura": grafo.altura,
     "vertices": len(grafo.nos),
+    "explorados": total_explorados,
     "caminho": list(caminho) if caminho else [],
     "distancia": len(caminho) - 1 if caminho else None,
     "setas": setas,
@@ -97,9 +137,14 @@ resultado = {
 }
 
 json.dumps(resultado)
-    `);
+        `);
 
-    return JSON.parse(result);
+        return JSON.parse(result);
+
+    } finally {
+
+        python.globals.delete("enviar_lote_js");
+    }
 }
 
 
@@ -124,14 +169,13 @@ self.onmessage = async function(event) {
 
         } else if (type === "process") {
 
-            const result = await processBitmap(buffer);
+            const result = await processBitmap(buffer, id);
 
             self.postMessage({
                 id,
                 type: "success",
                 result
             });
-
         }
 
     } catch (error) {
